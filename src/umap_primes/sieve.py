@@ -21,6 +21,17 @@ def omega(n: int) -> np.ndarray:
     return out
 
 
+def big_omega(n: int) -> np.ndarray:
+    """Number of prime factors of 0..n-1 counted with multiplicity (0 for 0 and 1)."""
+    out = np.zeros(n, dtype=np.int8)
+    for p in primes_below(n):
+        power = p
+        while power < n:
+            out[power::power] += 1
+            power *= p
+    return out
+
+
 def radical(n: int) -> np.ndarray:
     """Product of distinct prime factors of 0..n-1. Equal radical means equal matrix row.
 

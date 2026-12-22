@@ -73,7 +73,8 @@ def embed(x, seed: int | None, **overrides) -> tuple[np.ndarray, dict]:
         "shape": list(x.shape),
         "nnz": int(x.nnz),
         "seed": seed,
-        "umap_params": model.get_params(),
+        # precomputed_knn holds whole arrays; the caller records where they came from.
+        "umap_params": {k: v for k, v in model.get_params().items() if k != "precomputed_knn"},
         "versions": {p: version(p) for p in PACKAGES},
         "git": git,
         "created": datetime.now(UTC).isoformat(timespec="seconds"),

@@ -1,0 +1,35 @@
+import numpy as np
+from sklearn.metrics import pairwise_distances
+
+from umap_primes.colorings import liouville, mobius
+from umap_primes.matrix import factor_matrix
+from umap_primes.metrics import exact_neighbors, order_score, same_label_fraction
+
+
+def test_exact_neighbors_match_brute_force():
+    x = factor_matrix(1200)
+    true = pairwise_distances(x.toarray(), metric="cosine")
+    true[:2, :2] = 0
+    indices, dists = exact_neighbors(x, 15, seed=0)
+    np.fill_diagonal(true, -1)
+    expected = np.maximum(np.sort(true, axis=1)[:, :15], 0)
+    np.testing.assert_allclose(dists, expected, atol=1e-5)
+    np.testing.assert_allclose(
+        np.maximum(np.take_along_axis(true, indices, 1), 0), dists, atol=1e-5
+    )
+    assert (indices[:, 0] == np.arange(1200)).all()
+    assert all(len(set(row)) == 15 for row in indices)
+
+
+def test_layout_measures():
+    rng = np.random.default_rng(0)
+    line = np.column_stack([np.arange(2000.0), np.zeros(2000)])
+    assert order_score(line, np.arange(2000)) < 0.01
+    assert abs(order_score(line, rng.permutation(2000)) - 1) < 0.05
+    observed, chance = same_label_fraction(line, np.arange(2000) // 1000)
+    assert observed > 0.98 and abs(chance - 0.5) < 0.01
+
+
+def test_mobius_and_liouville():
+    assert mobius(13)[1:].tolist() == [1, -1, -1, 0, -1, 1, -1, 0, 0, 1, -1, 0]
+    assert liouville(13)[1:].tolist() == [1, -1, -1, 1, -1, 1, -1, -1, 1, 1, -1, -1]

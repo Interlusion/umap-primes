@@ -1,0 +1,63 @@
+"""Exact neighbours and measures of how a 2D layout relates to known labels."""
+
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import scipy.sparse as sp
+from sklearn.neighbors import NearestNeighbors
+
+
+def exact_neighbors(x: sp.csr_matrix, k: int, seed: int, chunk=500, threads=4):
+    """Exact k nearest rows by cosine distance, the row itself first.
+
+    Ties are broken at random, so row order carries no information. Distance conventions
+    match umap: two zero rows are at 0, a zero row and any other row at 1.
+    """
+    n = x.shape[0]
+    norms = np.sqrt(np.asarray(x.multiply(x).sum(axis=1)).ravel())
+    unit = (sp.diags(1 / np.where(norms > 0, norms, 1)) @ x).tocsr().astype(np.float32)
+    transposed = unit.T.tocsr()
+    zero = np.flatnonzero(norms == 0)
+    indices = np.empty((n, k), dtype=np.int32)
+    dists = np.empty((n, k), dtype=np.float32)
+
+    def work(start):
+        rows = np.arange(start, min(start + chunk, n))
+        d = 1 - (unit[rows] @ transposed).toarray()
+        np.maximum(d, 0, out=d)
+        d[np.ix_(norms[rows] == 0, zero)] = 0
+        # Far below the smallest gap between distinct distances, far above float32 noise.
+        rng = np.random.default_rng([seed, start])
+        keys = d + rng.random(d.shape, dtype=np.float32) * 1e-4
+        keys[np.arange(len(rows)), rows] = -1
+        near = np.argpartition(keys, k, axis=1)[:, :k]
+        order = np.argsort(np.take_along_axis(keys, near, 1), axis=1)
+        indices[rows] = np.take_along_axis(near, order, 1)
+        # Sorted: rounding noise within a tie must not make distances decrease.
+        dists[rows] = np.sort(np.take_along_axis(d, indices[rows], 1), axis=1)
+        dists[rows, 0] = 0
+
+    with ThreadPoolExecutor(threads) as pool:
+        list(pool.map(work, range(0, n, chunk)))
+    return indices, dists
+
+
+def layout_neighbors(coords: np.ndarray, k: int) -> np.ndarray:
+    """Indices of the k nearest other points in the layout."""
+    found = NearestNeighbors(n_neighbors=k).fit(coords)
+    return found.kneighbors(return_distance=False)
+
+
+def same_label_fraction(coords, labels, k=15) -> tuple[float, float]:
+    """Share of 2D neighbours with the same label, and the share expected by chance."""
+    observed = (labels[layout_neighbors(coords, k)] == labels[:, None]).mean()
+    _, counts = np.unique(labels, return_counts=True)
+    n = len(labels)
+    return float(observed), float((counts * (counts - 1)).sum() / (n * (n - 1)))
+
+
+def order_score(coords, position, k=5) -> float:
+    """Mean gap in rank of `position` between 2D neighbours: 0 = ordered, 1 = random."""
+    rank = np.argsort(np.argsort(position))
+    gaps = np.abs(rank[layout_neighbors(coords, k)] - rank[:, None])
+    return float(gaps.mean() / (len(rank) / 3))
