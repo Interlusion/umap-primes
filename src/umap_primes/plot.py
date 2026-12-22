@@ -31,7 +31,8 @@ def plot_run(coords, meta: dict, coloring: str, out: Path, dpi=150, size=None, c
             ax.scatter(*coords[pick].T, color=plt.cm.tab10(i), label=str(value), **style)
         legend = ax.legend(
             title=coloring,
-            loc="upper right",
+            loc="upper left",
+            bbox_to_anchor=(1, 1),
             fontsize=8,
             framealpha=0.3,
             facecolor="black",

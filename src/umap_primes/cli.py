@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+import numpy as np
 import scipy.sparse as sp
 
 from .colorings import COLORINGS
@@ -28,8 +29,19 @@ def cmd_build(args):
 def cmd_embed(args):
     from .embed import embed, save_run
 
-    coords, meta = embed(sp.load_npz(matrix_path(args.n)), args.seed)
-    path = DATA / f"primes_{args.n}_s{args.seed}"
+    x = sp.load_npz(matrix_path(args.n))
+    name = f"primes_{args.n}_s{args.seed}"
+    if args.shuffle_rows:
+        # Same rows in another storage order; coordinates are saved in integer order.
+        order = np.random.default_rng(args.seed).permutation(args.n)
+        shuffled, meta = embed(x[order], args.seed)
+        coords = np.empty_like(shuffled)
+        coords[order] = shuffled
+        name += "_shuffled"
+    else:
+        coords, meta = embed(x, args.seed)
+    meta["rows_shuffled"] = args.shuffle_rows
+    path = DATA / name
     save_run(path, coords, meta)
     print(
         f"{path}: {meta['runtime_s']} s, {meta['peak_memory_mb']} MB, "
@@ -59,6 +71,7 @@ def main():
     p = sub.add_parser("embed", help="embed a built matrix with the faithful parameters")
     p.add_argument("n", type=int)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--shuffle-rows", action="store_true", help="test storage-order artifacts")
     p.set_defaults(func=cmd_embed)
 
     p = sub.add_parser("plot", help="plot a saved run")
