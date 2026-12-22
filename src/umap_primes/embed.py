@@ -144,9 +144,9 @@ def svd(x, seed: int) -> tuple[np.ndarray, dict]:
 
 def save_run(path: Path, coords: np.ndarray, meta: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    np.save(path.with_suffix(".npy"), coords)
-    path.with_suffix(".json").write_text(json.dumps(meta, indent=2, default=str) + "\n")
+    np.save(f"{path}.npy", coords)  # not with_suffix: names may contain a dot, e.g. md-0.5
+    Path(f"{path}.json").write_text(json.dumps(meta, indent=2, default=str) + "\n")
 
 
 def load_run(path: Path) -> tuple[np.ndarray, dict]:
-    return np.load(path.with_suffix(".npy")), json.loads(path.with_suffix(".json").read_text())
+    return np.load(f"{path}.npy"), json.loads(Path(f"{path}.json").read_text())

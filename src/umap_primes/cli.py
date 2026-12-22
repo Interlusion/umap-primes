@@ -128,7 +128,7 @@ def cmd_report(args):
         near = neighbor_preservation(x[keep], dists, e)
         same, chance = same_label_fraction(e, labels)
         cells = [
-            run.stem,
+            run.name,
             meta["runtime_s"],
             meta["peak_memory_mb"],
             f"{near['preserved']:.3f} ({near['chance']:.3f})",
@@ -200,7 +200,7 @@ def cmd_plot(args):
     from .embed import load_run
     from .plot import plot_run, plot_sheet
 
-    loaded = [(run.stem, *load_run(run)) for run in args.runs]
+    loaded = [(run.name, *load_run(run)) for run in args.runs]
     if args.sheet:
         labels = [cofactor_labels(matrix_of(meta, len(c))) for _, c, meta in loaded]
         plot_sheet(loaded, labels, args.sheet, dpi=args.dpi)
