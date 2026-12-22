@@ -110,7 +110,10 @@ def embed(x, seed: int | None, shuffle_edges=False, **overrides) -> tuple[np.nda
         "runtime_s": round(runtime, 1),
         "peak_memory_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
         "warnings": sorted({f"{w.category.__name__}: {w.message}" for w in caught}),
-        "knn": knn_summary(model._knn_indices, model._knn_dists),
+        # Below 4096 rows umap uses full pairwise distances and keeps no neighbour lists.
+        "knn": knn_summary(model._knn_indices, model._knn_dists)
+        if hasattr(model, "_knn_indices")
+        else None,
         "non_finite_rows": int((~np.isfinite(coords)).any(axis=1).sum()),
     }
     return coords.astype(np.float32), meta
