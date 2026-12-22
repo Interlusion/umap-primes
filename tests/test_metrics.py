@@ -9,6 +9,7 @@ from umap_primes.metrics import (
     neighbor_preservation,
     order_score,
     same_label_fraction,
+    same_label_limit,
 )
 
 
@@ -64,3 +65,10 @@ def test_layout_overlap():
     a, b = rng.random((2, 1000, 2))
     assert layout_overlap(a, a * 3 + 1) == 1
     assert layout_overlap(a, b) < 0.05
+
+
+def test_same_label_limit():
+    assert same_label_limit(np.zeros(100)) == 1
+    assert same_label_limit(np.arange(100)) == 0
+    mixed = same_label_limit(np.repeat([0, 1], [16, 4]))
+    assert abs(mixed - (16 * 1 + 4 * 3 / 15) / 20) < 1e-12

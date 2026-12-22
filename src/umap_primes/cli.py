@@ -110,8 +110,13 @@ def cmd_report(args):
         neighbor_preservation,
         order_score,
         same_label_fraction,
+        same_label_limit,
     )
 
+    print(
+        "run | runtime s | peak MB | true neighbours kept (chance) | same cofactor (chance, max)"
+        " | row order of 2D neighbours, 0 = ordered, 1 = random | the same within the 2p thread"
+    )
     cached = None
     for run in args.runs:
         coords, meta = load_run(run)
@@ -132,7 +137,7 @@ def cmd_report(args):
             meta["runtime_s"],
             meta["peak_memory_mb"],
             f"{near['preserved']:.3f} ({near['chance']:.3f})",
-            f"{same:.3f} ({chance:.3f})",
+            f"{same:.3f} ({chance:.3f}, max {same_label_limit(labels):.3f})",
             f"{order_score(e, keep):.2f}",
         ]
         if meta.get("data", "primes") == "primes":

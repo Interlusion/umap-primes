@@ -56,6 +56,12 @@ def same_label_fraction(coords, labels, k=15) -> tuple[float, float]:
     return float(observed), float((counts * (counts - 1)).sum() / (n * (n - 1)))
 
 
+def same_label_limit(labels, k=15) -> float:
+    """Highest possible same_label_fraction: small groups cannot fill k neighbours."""
+    _, group, counts = np.unique(labels, return_inverse=True, return_counts=True)
+    return float(np.minimum(1, (counts[group] - 1) / k).mean())
+
+
 def order_score(coords, position, k=5) -> float:
     """Mean gap in rank of `position` between 2D neighbours: 0 = ordered, 1 = random."""
     rank = np.argsort(np.argsort(position))

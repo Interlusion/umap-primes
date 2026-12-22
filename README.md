@@ -6,7 +6,10 @@ A from-scratch reproduction of John Williamson's
 with controls that test how much of the picture is structure and how much is a UMAP artifact.
 The idea and the original images are his; no code or images are copied here.
 
-Status: milestone 2 (N = 100,000). Results are in [docs/FINDINGS.md](docs/FINDINGS.md).
+Status: milestone 3 of 5 (all controls at N = 100,000). Results are in
+[docs/FINDINGS.md](docs/FINDINGS.md). In short: the threads are an optimizer artifact, the
+clusters are groups of numbers with the same small prime factors, and random "fake primes"
+give the same kind of picture as the real ones.
 
 | Default | Layout updates in random order |
 |---|---|
@@ -27,7 +30,17 @@ uv run umap-primes report data/primes_100000_s0 data/primes_100000_s0_edges
 uv run pytest
 ```
 
-Other `embed` options: `--shuffle-rows`, `--exact-neighbors`, `--init random`, and
+Null models are built with `control` and embedded with `--data`:
+
+```
+uv run umap-primes control c9 100000                        # c1, c1b, c2, c3 or c9
+uv run umap-primes embed 100000 --data c9-0
+uv run umap-primes report data/c9-0_100000_s0
+uv run umap-primes stability data/primes_100000_s0 data/primes_100000_s1
+uv run umap-primes plot data/primes_100000_s0 data/c9-0_100000_s0 --sheet sheet.png
+```
+
+Other `embed` options: `--n-neighbors`, `--min-dist`, `--dedup`, `--drop-zero`, `--svd`, `--shuffle-rows`, `--exact-neighbors`, `--init random`, and
 `--seed none` for a parallel run that is not repeatable.
 
 Coordinates and a JSON record of each run go to `data/` (not committed). Each PNG also
