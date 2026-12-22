@@ -55,3 +55,32 @@ def plot_run(coords, meta: dict, coloring: str, out: Path, dpi=150, size=None, c
         metadata={"Title": f"{out.stem}", "Description": json.dumps(meta)},
     )
     plt.close(fig)
+
+
+def plot_sheet(runs, labels, out: Path, dpi=100):
+    """Runs side by side. Top: colour by row order. Bottom: ten most common cofactor groups."""
+    fig, axes = plt.subplots(
+        2, len(runs), figsize=(4 * len(runs), 8.4), facecolor="black", squeeze=False
+    )
+    for (stem, coords, _), groups, (top, bottom) in zip(runs, labels, axes.T, strict=True):
+        style = dict(s=10_000 / len(coords), linewidths=0)
+        top.scatter(*coords.T, c=np.arange(len(coords)), cmap="plasma", **style)
+        found, counts = np.unique(groups, return_counts=True)
+        common = found[np.argsort(-counts, kind="stable")[:MAX_CATEGORIES]]
+        rest = ~np.isin(groups, common)
+        bottom.scatter(*coords[rest].T, color="#555555", **style)
+        for i, group in enumerate(common):
+            bottom.scatter(*coords[groups == group].T, color=plt.cm.tab10(i), **style)
+        top.set_title(stem, color="white", fontsize=9)
+        for ax in (top, bottom):
+            ax.set_aspect("equal", adjustable="datalim")
+            ax.axis("off")
+    fig.tight_layout()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(
+        out,
+        dpi=dpi,
+        facecolor="black",
+        metadata={"Description": json.dumps({s: m for s, _, m in runs})},
+    )
+    plt.close(fig)

@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 import umap
 import umap.umap_
+from sklearn.decomposition import TruncatedSVD
+from sklearn.preprocessing import normalize
 
 # compatibility_layout=True selects the umap-learn 0.5.x pipeline (PyNNDescent settings,
 # immediate-update SGD). It is the closest available match to the 2018 original; the 0.6
@@ -117,6 +119,27 @@ def embed(x, seed: int | None, shuffle_edges=False, **overrides) -> tuple[np.nda
         "non_finite_rows": int((~np.isfinite(coords)).any(axis=1).sum()),
     }
     return coords.astype(np.float32), meta
+
+
+def svd(x, seed: int) -> tuple[np.ndarray, dict]:
+    """Linear baseline: TruncatedSVD of the rows scaled to unit length (cosine geometry)."""
+    start = time.perf_counter()
+    model = TruncatedSVD(n_components=2, random_state=seed)
+    coords = model.fit_transform(normalize(x))
+    return coords.astype(np.float32), {
+        "n": x.shape[0],
+        "shape": list(x.shape),
+        "nnz": int(x.nnz),
+        "seed": seed,
+        "svd_params": model.get_params(),
+        "explained_variance_ratio": model.explained_variance_ratio_.tolist(),
+        "versions": {p: version(p) for p in PACKAGES},
+        "git": git_state(),
+        "created": datetime.now(UTC).isoformat(timespec="seconds"),
+        "runtime_s": round(time.perf_counter() - start, 1),
+        "peak_memory_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
+        "warnings": [],
+    }
 
 
 def save_run(path: Path, coords: np.ndarray, meta: dict) -> None:

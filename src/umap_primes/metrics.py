@@ -61,3 +61,42 @@ def order_score(coords, position, k=5) -> float:
     rank = np.argsort(np.argsort(position))
     gaps = np.abs(rank[layout_neighbors(coords, k)] - rank[:, None])
     return float(gaps.mean() / (len(rank) / 3))
+
+
+def cosine_distances(x: sp.csr_matrix, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Distance between rows a[i] and b[i] of a matrix without zero rows."""
+    unit = sp.diags(1 / np.sqrt(np.asarray(x.multiply(x).sum(axis=1)).ravel())) @ x
+    unit = unit.tocsr()
+    return 1 - np.asarray(unit[a].multiply(unit[b]).sum(axis=1)).ravel()
+
+
+def neighbor_preservation(x, dists, coords, k=15, seed=0) -> dict:
+    """Share of 2D neighbours that are true k-nearest neighbours, counting ties as correct.
+
+    dists: exact distances from exact_neighbors(x, k + 1). A neighbour counts if it is no
+    farther than the k-th nearest row. Rows without k related rows are left out: their k-th
+    distance is 1, so anything would count. `chance` uses random rows as neighbours.
+    """
+    limit = dists[:, k]
+    rows = np.flatnonzero(limit < 1 - 1e-5)
+    n = len(coords)
+
+    def hits(neighbors):
+        d = cosine_distances(x, np.repeat(rows, k), neighbors.ravel())
+        return (d <= np.repeat(limit[rows], k) + 1e-5).reshape(-1, k).mean(axis=1)
+
+    per_row = np.full(n, np.nan)
+    per_row[rows] = hits(layout_neighbors(coords, k)[rows])
+    random = np.random.default_rng(seed).integers(0, n, (len(rows), k))
+    return {
+        "preserved": float(np.nanmean(per_row)),
+        "chance": float(hits(random).mean()),
+        "rows_used": len(rows) / n,
+        "per_row": per_row,
+    }
+
+
+def layout_overlap(a, b, k=15) -> float:
+    """Mean share of k nearest 2D neighbours that two layouts have in common."""
+    na, nb = layout_neighbors(a, k), layout_neighbors(b, k)
+    return float(np.mean([len(np.intersect1d(p, q)) for p, q in zip(na, nb, strict=True)]) / k)

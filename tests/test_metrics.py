@@ -3,7 +3,13 @@ from sklearn.metrics import pairwise_distances
 
 from umap_primes.colorings import liouville, mobius
 from umap_primes.matrix import factor_matrix
-from umap_primes.metrics import exact_neighbors, order_score, same_label_fraction
+from umap_primes.metrics import (
+    exact_neighbors,
+    layout_overlap,
+    neighbor_preservation,
+    order_score,
+    same_label_fraction,
+)
 
 
 def test_exact_neighbors_match_brute_force():
@@ -33,3 +39,28 @@ def test_layout_measures():
 def test_mobius_and_liouville():
     assert mobius(13)[1:].tolist() == [1, -1, -1, 0, -1, 1, -1, 0, 0, 1, -1, 0]
     assert liouville(13)[1:].tolist() == [1, -1, -1, 1, -1, 1, -1, -1, 1, 1, -1, -1]
+
+
+def test_neighbor_preservation_matches_brute_force():
+    x = factor_matrix(400)[2:]
+    coords = np.random.default_rng(0).random((398, 2))
+    true = pairwise_distances(x.toarray(), metric="cosine")
+    np.fill_diagonal(true, -1)
+    _, dists = exact_neighbors(x, 16, seed=0)
+    result = neighbor_preservation(x, dists, coords)
+    planar = pairwise_distances(coords)
+    np.fill_diagonal(planar, np.inf)
+    expected = []
+    for i in range(398):
+        limit = np.sort(true[i])[15]
+        if limit < 1 - 1e-5:
+            expected.append((true[i][np.argsort(planar[i])[:15]] <= limit + 1e-5).mean())
+    assert abs(result["preserved"] - np.mean(expected)) < 1e-9
+    assert abs(result["rows_used"] - len(expected) / 398) < 1e-9
+
+
+def test_layout_overlap():
+    rng = np.random.default_rng(0)
+    a, b = rng.random((2, 1000, 2))
+    assert layout_overlap(a, a * 3 + 1) == 1
+    assert layout_overlap(a, b) < 0.05
