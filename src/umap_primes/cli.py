@@ -92,11 +92,12 @@ def cmd_plot(args):
     from .embed import load_run
     from .plot import plot_run
 
-    coords, meta = load_run(args.run)
-    for coloring in args.coloring:
-        out = args.out / f"{args.run.stem}_{coloring}.png"
-        plot_run(coords, meta, coloring, out, dpi=args.dpi)
-        print(out)
+    for run in args.runs:
+        coords, meta = load_run(run)
+        for coloring in args.coloring:
+            out = args.out / f"{run.stem}_{coloring}.png"
+            plot_run(coords, meta, coloring, out, dpi=args.dpi)
+            print(out)
 
 
 def main():
@@ -125,8 +126,8 @@ def main():
     p.add_argument("runs", nargs="+", type=Path, help="run paths without extension")
     p.set_defaults(func=cmd_report)
 
-    p = sub.add_parser("plot", help="plot a saved run")
-    p.add_argument("run", type=Path, help="run path without extension, e.g. data/primes_10000_s0")
+    p = sub.add_parser("plot", help="plot saved runs")
+    p.add_argument("runs", nargs="+", type=Path, help="run paths without extension")
     p.add_argument("--coloring", nargs="+", choices=COLORINGS, default=list(COLORINGS))
     p.add_argument("--out", type=Path, default=DATA / "figures")
     p.add_argument("--dpi", type=int, default=150)

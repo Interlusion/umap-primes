@@ -6,26 +6,29 @@ A from-scratch reproduction of John Williamson's
 with controls that test how much of the picture is structure and how much is a UMAP artifact.
 The idea and the original images are his; no code or images are copied here.
 
-Status: milestone 1 (N = 10,000). Notes are in [docs/FINDINGS.md](docs/FINDINGS.md).
+Status: milestone 2 (N = 100,000). Results are in [docs/FINDINGS.md](docs/FINDINGS.md).
+
+| Default | Layout updates in random order |
+|---|---|
+| ![](figures/primes_100000_s0_index.png) | ![](figures/primes_100000_s0_edges_index.png) |
+
+First 100,000 integers coloured by size. The threads on the left are produced by the order in
+which UMAP's optimizer visits the points, not by the numbers.
 
 ## Usage
 
 ```
 uv sync
-uv run umap-primes build 10000
-uv run umap-primes embed 10000 --seed 0
-uv run umap-primes embed 10000 --seed 0 --shuffle-rows
-uv run umap-primes plot data/primes_10000_s0
+uv run umap-primes build 100000
+uv run umap-primes embed 100000 --seed 0                    # about 6 min, one core
+uv run umap-primes embed 100000 --seed 0 --shuffle-edges    # right-hand figure
+uv run umap-primes plot data/primes_100000_s0 data/primes_100000_s0_edges
+uv run umap-primes report data/primes_100000_s0 data/primes_100000_s0_edges
 uv run pytest
 ```
 
+Other `embed` options: `--shuffle-rows`, `--exact-neighbors`, `--init random`, and
+`--seed none` for a parallel run that is not repeatable.
+
 Coordinates and a JSON record of each run go to `data/` (not committed). Each PNG also
 carries its run record (parameters, seed, versions, commit) in its `Description` metadata.
-
-| Integer order | Rows shuffled before embedding |
-|---|---|
-| ![](figures/primes_10000_s0_index.png) | ![](figures/primes_10000_s0_shuffled_index.png) |
-| ![](figures/primes_10000_s0_cofactor.png) | ![](figures/primes_10000_s0_shuffled_cofactor.png) |
-
-Top: coloured by integer. Bottom: coloured by the product of all distinct prime factors
-except the largest.
