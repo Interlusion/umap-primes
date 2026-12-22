@@ -47,7 +47,9 @@ def cmd_embed(args):
 
         overrides["precomputed_knn"] = exact_neighbors(x, FAITHFUL["n_neighbors"], args.seed or 0)
         name += "_exact"
-    raw, meta = embed(x, args.seed, **overrides)
+    if args.shuffle_edges:
+        name += "_edges"
+    raw, meta = embed(x, args.seed, shuffle_edges=args.shuffle_edges, **overrides)
     coords = np.empty_like(raw)
     coords[order] = raw
     meta["rows_shuffled"] = args.shuffle_rows
@@ -114,6 +116,7 @@ def main():
         help="integer, or 'none' for a parallel run that is not repeatable",
     )
     p.add_argument("--shuffle-rows", action="store_true", help="test storage-order artifacts")
+    p.add_argument("--shuffle-edges", action="store_true", help="randomise layout update order")
     p.add_argument("--init", choices=["spectral", "random"], default="spectral")
     p.add_argument("--exact-neighbors", action="store_true", help="exact search, random ties")
     p.set_defaults(func=cmd_embed)

@@ -1,16 +1,19 @@
 """Run UMAP and save the coordinates together with everything needed to trace them."""
 
+import inspect
 import json
 import resource
 import subprocess
 import time
 import warnings
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
 import umap
+import umap.umap_
 
 # compatibility_layout=True selects the umap-learn 0.5.x pipeline (PyNNDescent settings,
 # immediate-update SGD). It is the closest available match to the 2018 original; the 0.6
@@ -57,13 +60,38 @@ def knn_summary(indices: np.ndarray, dists: np.ndarray) -> dict:
     }
 
 
-def embed(x, seed: int | None, **overrides) -> tuple[np.ndarray, dict]:
+@contextmanager
+def shuffled_edges(seed: int):
+    """Make UMAP's compatibility optimizer visit the graph edges in random order.
+
+    By default it moves points one edge at a time in row order. This changes only that
+    order, not the graph, its weights or the initial layout.
+    """
+    original = umap.umap_.optimize_layout_euclidean
+    signature = inspect.signature(original)
+
+    def patched(*args, **kwargs):
+        arguments = signature.bind(*args, **kwargs).arguments
+        order = np.random.default_rng(seed).permutation(len(arguments["head"]))
+        for name in ("head", "tail", "epochs_per_sample"):
+            arguments[name] = arguments[name][order]
+        return original(**arguments)
+
+    umap.umap_.optimize_layout_euclidean = patched
+    try:
+        yield
+    finally:
+        umap.umap_.optimize_layout_euclidean = original
+
+
+def embed(x, seed: int | None, shuffle_edges=False, **overrides) -> tuple[np.ndarray, dict]:
     """Embed x. seed=None runs in parallel and is not repeatable."""
     params = FAITHFUL | overrides
     params |= {"random_state": seed, "n_jobs": -1 if seed is None else 1}
     git = git_state()
     start = time.perf_counter()
-    with warnings.catch_warnings(record=True) as caught:
+    edges = shuffled_edges(seed or 0) if shuffle_edges else nullcontext()
+    with warnings.catch_warnings(record=True) as caught, edges:
         warnings.simplefilter("always")
         model = umap.UMAP(**params)
         coords = model.fit_transform(x)
@@ -73,6 +101,7 @@ def embed(x, seed: int | None, **overrides) -> tuple[np.ndarray, dict]:
         "shape": list(x.shape),
         "nnz": int(x.nnz),
         "seed": seed,
+        "edges_shuffled": shuffle_edges,
         # precomputed_knn holds whole arrays; the caller records where they came from.
         "umap_params": {k: v for k, v in model.get_params().items() if k != "precomputed_knn"},
         "versions": {p: version(p) for p in PACKAGES},
