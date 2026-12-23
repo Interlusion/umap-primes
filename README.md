@@ -45,3 +45,4 @@ Other `embed` options: `--n-neighbors`, `--min-dist`, `--dedup`, `--drop-zero`, 
 
 Coordinates and a JSON record of each run go to `data/` (not committed). Each PNG also
 carries its run record (parameters, seed, versions, commit) in its `Description` metadata.
+Commit hashes in runs from before 2026-12-23 are listed in [docs/COMMIT-MAP.md](docs/COMMIT-MAP.md).
