@@ -215,6 +215,9 @@ def cmd_ties(args):
         x = matrix_of(meta, len(coords))
         for c, k in ((1, 1), (2, 2), (2, 3), (3, 3), (5, 5), (6, 6), (10, 10)):
             members = interchangeable_rows(x, c, k)
+            if len(members) < 50:  # fake primes can leave a group empty
+                print(f"{run.name} | {c}p, n/{k + 1} < p < n/{k} | {len(members)} | too few")
+                continue
             rng = np.random.default_rng(0)
             points = coords[members]
             null = [order_score(points, rng.permutation(len(members))) for _ in range(20)]

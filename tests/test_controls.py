@@ -52,3 +52,18 @@ def test_fake_primes_with_the_real_primes_give_the_real_matrix(monkeypatch):
 
     fake = controls.fake_primes(N, RealPrimes())
     assert (fake != factor_matrix(N)).nnz == 0
+
+
+def test_order_report_skips_groups_that_a_fake_draw_leaves_empty(tmp_path, monkeypatch, capsys):
+    from argparse import Namespace
+
+    from umap_primes import cli
+    from umap_primes.embed import save_run
+
+    monkeypatch.setattr(cli, "DATA", tmp_path)
+    cli.save_matrix("c9-4", make_control("c9", 2000, 4))
+    coords = np.random.default_rng(0).random((2000, 2))
+    save_run(tmp_path / "run", coords, {"data": "c9-4"})
+    cli.cmd_ties(Namespace(runs=[tmp_path / "run"]))
+    out = capsys.readouterr().out
+    assert out.count("run | ") == 8 and "too few" in out
