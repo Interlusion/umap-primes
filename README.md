@@ -6,10 +6,11 @@ A from-scratch reproduction of John Williamson's
 with controls that test how much of the picture is structure and how much is a UMAP artifact.
 The idea and the original images are his; no code or images are copied here.
 
-Status: milestone 3 of 5 (all controls at N = 100,000). Results are in
+Status: milestone 4 of 5 (all controls at N = 100,000, main runs at 1,000,000). Results are in
 [docs/FINDINGS.md](docs/FINDINGS.md). In short: the threads are an optimizer artifact, the
 clusters are groups of numbers with the same small prime factors, and random "fake primes"
-give the same kind of picture as the real ones.
+give the same kind of picture as the real ones. The published 1M layout also orders numbers in a
+way that the data cannot explain.
 
 | Default | Layout updates in random order |
 |---|---|
@@ -39,6 +40,17 @@ uv run umap-primes report data/c9-0_100000_s0
 uv run umap-primes stability data/primes_100000_s0 data/primes_100000_s1
 uv run umap-primes plot data/primes_100000_s0 data/c9-0_100000_s0 --sheet sheet.png
 ```
+
+At 1,000,000 an `embed` run takes about an hour and 10 GB, and `report` needs `--sample`:
+
+```
+uv run umap-primes report --sample 20000 data/primes_1000000_s0
+uv run umap-primes ties data/primes_1000000_s0              # order that the data cannot contain
+uv run umap-primes published 1e6_pts_2d_int16.npy           # import the original coordinates
+```
+
+The [original coordinates](https://johnhw.github.io/umap_primes/data/1e6_pts_2d_int16.npy) are
+not included here.
 
 Other `embed` options: `--n-neighbors`, `--min-dist`, `--dedup`, `--drop-zero`, `--svd`, `--shuffle-rows`, `--exact-neighbors`, `--init random`, and
 `--seed none` for a parallel run that is not repeatable.

@@ -1,12 +1,16 @@
-# Findings (preliminary: N = 100,000, no 1M run yet)
+# Findings
+
+N = 100,000 unless stated otherwise. The runs at 1,000,000 have their own section.
 
 ## Summary
 
-1. The threads with smooth colour gradients are an **artifact of UMAP's optimizer**.
+1. The threads with smooth colour gradients are an **artifact of UMAP's optimizer**. This holds at
+   1M too. The published 1M layout also has an order that is not in the data.
 2. The clusters are real but known: numbers with the same **cofactor** (product of the distinct
    primes except the largest). They follow directly from how the rows are encoded.
 3. Random "fake primes" give the same kind of picture. Nothing found here is specific to the
-   actual primes; what matters is their density and the cutoff at N.
+   actual primes; what matters is their density and the cutoff at N. At 1M the two pictures are
+   hard to tell apart by eye.
 
 ## Setup
 
@@ -26,13 +30,15 @@ Scores use one representative per distinct nonzero row, so identical rows cannot
 ## What reproduced
 
 Threads with a smooth colour gradient, detached islands, star-shaped clusters and a diffuse
-region containing the primes: the same kinds of shapes as in the published 1M image. This is a
-judgement by eye, at a tenth of the size.
+region containing the primes: the same kinds of shapes as in the published 1M image, at 100,000
+and at 1M. The arrangement does not match, see [One million](#one-million).
 
 ## The threads
 
 The longest thread is the numbers 2p. For p > N/4 every pair of them is exactly equally far
-apart, so the data holds no order for them. Order within this thread:
+apart. The data only separates p < N/3, where 3p is also in range, from the rest; within each part
+it holds no order (see the stricter test under [One million](#one-million)). Order within this
+thread:
 
 | Run | by integer | by storage position |
 |---|---|---|
@@ -48,8 +54,58 @@ of earlier ones. Randomising only that order, with graph and initial layout unch
 gradient and the thread shape. So does removing duplicate rows: threads need both sequential
 updates and large groups of copies (16 powers of 2 lie below 100,000, more than `n_neighbors`).
 
-The published image has the same kind of threads. That they have the same cause is likely but not
-shown: the 2018 version of umap has not been run.
+## One million
+
+![1M runs](../figures/million.png)
+
+Left to right: faithful, update order shuffled, fake primes (C9, draw 0). Top: coloured by row
+order. Bottom: the ten largest cofactor groups. All runs use seed 0.
+
+Williamson's viewer loads the coordinates of his 1M layout from a
+[file](https://johnhw.github.io/umap_primes/data/1e6_pts_2d_int16.npy). It is the layout of his
+header image, rotated by 180 degrees, and row i is the integer i: rows with equal primes are close
+together only under that numbering. So it can be scored like our own runs.
+
+| 1M layout | Kept (chance) | Same cofactor (chance, max) | Threads? |
+|---|---|---|---|
+| Published | 0.690 (0.012) | 0.678 (0.028, 0.995) | yes |
+| Faithful | 0.673 (0.012) | 0.686 (0.028, 0.995) | yes |
+| Update order shuffled | 0.711 (0.012) | 0.726 (0.028, 0.995) | no |
+| C9 fake primes, draw 0 | 0.712 (0.016) | 0.727 (0.038, 0.997) | yes |
+
+*Kept* is scored on 20,000 random rows here. At 100,000 this differs from the full score by at
+most 0.004.
+
+**Order that cannot come from the data.** Take primes p with exactly the multiples p, 2p, ..., kp
+in range. Swapping two of them leaves the matrix unchanged (there is a test for this), so for
+c <= k nothing in the data orders the numbers cp by size. Order within such groups, with the
+range of 20 random orders of the published layout; the ranges of the other runs are similar:
+
+| Numbers | Count | Published | Faithful | Update order shuffled | Random |
+|---|---|---|---|---|---|
+| p, N/2 < p | 36,960 | 0.999 | 0.975 | 0.998 | 0.997-1.004 |
+| 2p, N/3 < p < N/2 | 12,873 | **0.176** | **0.061** | 0.997 | 0.991-1.006 |
+| 2p, N/4 < p < N/3 | 6,621 | **0.255** | **0.082** | 1.001 | 0.988-1.011 |
+| 3p, N/4 < p < N/3 | 6,621 | **0.550** | **0.017** | 1.008 | 0.991-1.007 |
+| 5p, N/6 < p < N/5 | 2,759 | **0.857** | **0.020** | 1.018 | 0.990-1.025 |
+| 6p, N/7 < p < N/6 | 1,973 | **0.065** | **0.031** | 1.006 | 0.984-1.012 |
+| 10p, N/11 < p < N/10 | 798 | **0.047** | **0.038** | 0.998 | 0.970-1.020 |
+
+The primes above N/2 have no related number and stay almost unordered in every run. Fake primes
+give the same false order: 0.979 for that first group and 0.01-0.10 for the others.
+`umap-primes ties` prints all of these.
+
+The published layout orders these numbers by size, so that part of the picture comes from the
+method and not from the numbers. In our runs the cause is the update order. That the 2018 version
+had the same cause is likely, but would need a run of that version.
+
+**Fake primes.** The C9 layout has every feature of the faithful one: long loops for 2p and 3p,
+stars, ring-shaped islands and the diffuse cloud of primes, even in similar places.
+
+**What does not match.** The arrangement. Our 2p and 3p are long loops around the outside; in the
+published layout they are mostly compact patches near the centre, and 3p and 5p are ordered less.
+The two layouts share 7.5 % of their 2D neighbours (Procrustes distance 0.97). There is only one
+seed at 1M, so how much of this is the seed and how much the umap version is unknown.
 
 ## Controls
 
@@ -155,15 +211,17 @@ search does not find the pair, so both are placed by arbitrary ties.
 | 50,000 | 275 s | 483 MB |
 | 100,000 | 336-430 s | about 740 MB |
 | 100,000, unseeded, 8 cores | 46 s | 730 MB |
+| 1,000,000 | 47-60 min | 10.2 GB |
 
-Seeded runs shared the machine with up to six others. Extrapolated to 1M: roughly 1-2.5 hours
-seeded or 10-20 minutes in parallel, and 5-8 GB. Spectral initialisation at 1M is the main
-uncertainty. The parallel run mostly loses the thread order (0.90), so it will not look like the
-original.
+Seeded 100,000 runs shared the machine with up to six others, the 1M runs with at most one.
+Memory at 1M peaks after about ten minutes and then falls below 3 GB. Spectral initialisation
+worked at 1M without warnings. An unseeded parallel run mostly loses the thread order (0.90 at 100,000), so it
+will not look like the original.
 
 ## Open
 
 - What the stripes in the exact-neighbour layout are, and why that layout scores lower.
-- Whether the threads in the published image have the same cause (needs a 2018 version of umap).
+- Whether the order in the published layout comes from the update order, as in our runs, and why its
+  2p and 3p are patches and not loops (both need a 2018 version of umap).
 - C9 rests on two draws, and all null models on one embedding seed each.
-- Whether any of this changes at 1M.
+- 1M rests on one seed and one C9 draw. C1, C2 and C3 have not been run at that size.
