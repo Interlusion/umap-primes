@@ -1,16 +1,18 @@
 """Command line entry point."""
 
 import argparse
+import hashlib
 from pathlib import Path
 
 import numpy as np
 import scipy.sparse as sp
 
 from .colorings import COLORINGS
-from .matrix import cofactor_labels, distinct_rows, factor_matrix
+from .matrix import cofactor_labels, distinct_rows, factor_matrix, interchangeable_rows
 from .sieve import primes_below
 
 DATA = Path("data")
+PUBLISHED_URL = "https://johnhw.github.io/umap_primes/data/1e6_pts_2d_int16.npy"
 
 
 def matrix_path(name: str, n: int) -> Path:
@@ -98,6 +100,25 @@ def cmd_embed(args):
     )
 
 
+def cmd_published(args):
+    """Save Williamson's own 2D coordinates as a run, so report and plot work on them."""
+    from .embed import save_run
+
+    raw = np.load(args.file, allow_pickle=False)
+    coords = raw[:, :2].astype(np.float32)  # the third column is 0 in the 2D file
+    path = DATA / f"published_{len(coords)}"
+    meta = {
+        "data": "primes",
+        "n": len(coords),
+        "source": PUBLISHED_URL,
+        "sha256": hashlib.sha256(args.file.read_bytes()).hexdigest(),
+        "runtime_s": None,
+        "peak_memory_mb": None,
+    }
+    save_run(path, coords, meta)
+    print(path)
+
+
 def matrix_of(meta: dict, n: int):
     return sp.load_npz(matrix_path(meta.get("data", "primes"), n))
 
@@ -126,11 +147,15 @@ def cmd_report(args):
             keep = distinct_rows(x)[0]
             keep = np.sort(keep[np.diff(x.indptr)[keep] > 0])
             labels = cofactor_labels(x)[keep]
-            _, dists = exact_neighbors(x[keep], 16, seed=0)
-            cached = (meta.get("data", "primes"), x, keep, labels, dists)
-        _, x, keep, labels, dists = cached
+            sample = None
+            if args.sample and args.sample < len(keep):
+                rng = np.random.default_rng(0)
+                sample = np.sort(rng.choice(len(keep), args.sample, replace=False))
+            _, dists = exact_neighbors(x[keep], 16, seed=0, rows=sample)
+            cached = (meta.get("data", "primes"), x, keep, labels, dists, sample)
+        _, x, keep, labels, dists, sample = cached
         e = coords[keep]
-        near = neighbor_preservation(x[keep], dists, e)
+        near = neighbor_preservation(x[keep], dists, e, sample=sample)
         same, chance = same_label_fraction(e, labels)
         cells = [
             run.name,
@@ -177,6 +202,27 @@ def print_clusters(x, integers, coords, preserved, n):
             f"{sizes[c]} | {parts[0]} | {parts[1]} | {inside:.3f} | "
             f"{np.nanmean(preserved[members]):.3f}"
         )
+
+
+def cmd_ties(args):
+    """Order by size where the matrix has none: any score below the random range is an artifact."""
+    from .embed import load_run
+    from .metrics import order_score
+
+    print("run | numbers | count | order, 0 = ordered, 1 = random | range of 20 random orders")
+    for run in args.runs:
+        coords, meta = load_run(run)
+        x = matrix_of(meta, len(coords))
+        for c, k in ((1, 1), (2, 2), (2, 3), (3, 3), (5, 5), (6, 6), (10, 10)):
+            members = interchangeable_rows(x, c, k)
+            rng = np.random.default_rng(0)
+            points = coords[members]
+            null = [order_score(points, rng.permutation(len(members))) for _ in range(20)]
+            print(
+                f"{run.name} | {c}p, n/{k + 1} < p < n/{k} | {len(members)} | "
+                f"{order_score(points, members):.3f} | {min(null):.3f}-{max(null):.3f}",
+                flush=True,
+            )
 
 
 def cmd_stability(args):
@@ -252,10 +298,23 @@ def main():
     p.add_argument("--exact-neighbors", action="store_true", help="exact search, random ties")
     p.set_defaults(func=cmd_embed)
 
+    p = sub.add_parser("published", help="import the coordinates of the original 1M image")
+    p.add_argument("file", type=Path, help=f"downloaded from {PUBLISHED_URL}")
+    p.set_defaults(func=cmd_published)
+
     p = sub.add_parser("report", help="summarise saved runs")
     p.add_argument("runs", nargs="+", type=Path, help="run paths without extension")
     p.add_argument("--clusters", action="store_true", help="describe the clusters (primes only)")
+    p.add_argument(
+        "--sample",
+        type=int,
+        help="score 'true neighbours kept' on this many random rows (needed for 1M)",
+    )
     p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("ties", help="order within groups of numbers the matrix cannot order")
+    p.add_argument("runs", nargs="+", type=Path)
+    p.set_defaults(func=cmd_ties)
 
     p = sub.add_parser("stability", help="agreement between runs on the same matrix")
     p.add_argument("runs", nargs="+", type=Path)

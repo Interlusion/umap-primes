@@ -60,6 +60,20 @@ def test_neighbor_preservation_matches_brute_force():
     assert abs(result["rows_used"] - len(expected) / 398) < 1e-9
 
 
+def test_sampled_rows_get_the_same_distances_and_scores():
+    x = factor_matrix(3000)[2:]
+    coords = np.random.default_rng(0).random((2998, 2))
+    sample = np.sort(np.random.default_rng(1).choice(2998, 700, replace=False))
+    _, dists = exact_neighbors(x, 16, seed=0)
+    indices, sampled = exact_neighbors(x, 16, seed=0, rows=sample)
+    np.testing.assert_allclose(sampled, dists[sample], atol=1e-6)
+    assert (indices[:, 0] == sample).all()
+    full = neighbor_preservation(x, dists, coords)["per_row"]
+    part = neighbor_preservation(x, sampled, coords, sample=sample)["per_row"]
+    np.testing.assert_array_equal(part[sample], full[sample])
+    assert np.isnan(np.delete(part, sample)).all()
+
+
 def test_layout_overlap():
     rng = np.random.default_rng(0)
     a, b = rng.random((2, 1000, 2))

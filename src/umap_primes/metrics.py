@@ -7,22 +7,27 @@ import scipy.sparse as sp
 from sklearn.neighbors import NearestNeighbors
 
 
-def exact_neighbors(x: sp.csr_matrix, k: int, seed: int, chunk=500, threads=4):
+def exact_neighbors(x: sp.csr_matrix, k: int, seed: int, rows=None, threads=4):
     """Exact k nearest rows by cosine distance, the row itself first.
 
+    rows: search only for these rows (among all rows of x); default is every row.
     Ties are broken at random, so row order carries no information. Distance conventions
     match umap: two zero rows are at 0, a zero row and any other row at 1.
     """
     n = x.shape[0]
+    queries = np.arange(n) if rows is None else np.asarray(rows)
+    # Each thread holds a few dense chunk-by-n arrays, so the chunk shrinks as n grows.
+    chunk = max(1, min(500, 50_000_000 // n))
     norms = np.sqrt(np.asarray(x.multiply(x).sum(axis=1)).ravel())
     unit = (sp.diags(1 / np.where(norms > 0, norms, 1)) @ x).tocsr().astype(np.float32)
     transposed = unit.T.tocsr()
     zero = np.flatnonzero(norms == 0)
-    indices = np.empty((n, k), dtype=np.int32)
-    dists = np.empty((n, k), dtype=np.float32)
+    indices = np.empty((len(queries), k), dtype=np.int32)
+    dists = np.empty((len(queries), k), dtype=np.float32)
 
     def work(start):
-        rows = np.arange(start, min(start + chunk, n))
+        out = slice(start, start + chunk)
+        rows = queries[out]
         d = 1 - (unit[rows] @ transposed).toarray()
         np.maximum(d, 0, out=d)
         d[np.ix_(norms[rows] == 0, zero)] = 0
@@ -32,13 +37,13 @@ def exact_neighbors(x: sp.csr_matrix, k: int, seed: int, chunk=500, threads=4):
         keys[np.arange(len(rows)), rows] = -1
         near = np.argpartition(keys, k, axis=1)[:, :k]
         order = np.argsort(np.take_along_axis(keys, near, 1), axis=1)
-        indices[rows] = np.take_along_axis(near, order, 1)
+        indices[out] = np.take_along_axis(near, order, 1)
         # Sorted: rounding noise within a tie must not make distances decrease.
-        dists[rows] = np.sort(np.take_along_axis(d, indices[rows], 1), axis=1)
-        dists[rows, 0] = 0
+        dists[out] = np.sort(np.take_along_axis(d, indices[out], 1), axis=1)
+        dists[out, 0] = 0
 
     with ThreadPoolExecutor(threads) as pool:
-        list(pool.map(work, range(0, n, chunk)))
+        list(pool.map(work, range(0, len(queries), chunk)))
     return indices, dists
 
 
@@ -76,14 +81,16 @@ def cosine_distances(x: sp.csr_matrix, a: np.ndarray, b: np.ndarray) -> np.ndarr
     return 1 - np.asarray(unit[a].multiply(unit[b]).sum(axis=1)).ravel()
 
 
-def neighbor_preservation(x, dists, coords, k=15, seed=0) -> dict:
+def neighbor_preservation(x, dists, coords, k=15, seed=0, sample=None) -> dict:
     """Share of 2D neighbours that are true k-nearest neighbours, counting ties as correct.
 
     dists: exact distances from exact_neighbors(x, k + 1). A neighbour counts if it is no
     farther than the k-th nearest row. Rows without k related rows are left out: their k-th
     distance is 1, so anything would count. `chance` uses random rows as neighbours.
+    sample: the rows that dists was computed for, if not all; only these are scored.
     """
-    limit = dists[:, k]
+    limit = np.ones(len(coords))
+    limit[slice(None) if sample is None else sample] = dists[:, k]
     rows = np.flatnonzero(limit < 1 - 1e-5)
     n = len(coords)
 
@@ -97,7 +104,7 @@ def neighbor_preservation(x, dists, coords, k=15, seed=0) -> dict:
     return {
         "preserved": float(np.nanmean(per_row)),
         "chance": float(hits(random).mean()),
-        "rows_used": len(rows) / n,
+        "rows_used": len(rows) / len(dists),
         "per_row": per_row,
     }
 

@@ -40,3 +40,16 @@ def distinct_rows(x: sp.csr_matrix) -> tuple[np.ndarray, np.ndarray]:
 def cofactor_labels(x: sp.csr_matrix) -> np.ndarray:
     """Equal for rows that agree in every column except their last (largest prime)."""
     return _hash_rows(x, True)
+
+
+def interchangeable_rows(x: sp.csr_matrix, c: int, k: int) -> np.ndarray:
+    """Rows c * p for all primes p with exactly k multiples in range (c <= k).
+
+    Swapping two such primes together with their k rows leaves x unchanged, so x holds no
+    order for these rows. Works for real and fake primes. The 50 smallest primes are left
+    out: the argument needs p to be larger than its k-th multiplier.
+    """
+    columns = x.tocsc()
+    columns.sort_indices()
+    primes = np.flatnonzero(np.diff(columns.indptr) == k)
+    return columns.indices[columns.indptr[primes[primes >= 50]] + c - 1]
