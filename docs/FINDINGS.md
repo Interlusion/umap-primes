@@ -9,8 +9,9 @@ N = 100,000 unless stated otherwise. The runs at 1,000,000 have their own sectio
 2. The clusters are real but known: numbers with the same **cofactor** (product of the distinct
    primes except the largest). They follow directly from how the rows are encoded.
 3. Random "fake primes" give the same kind of picture. Nothing found here is specific to the
-   actual primes; what matters is their density and the cutoff at N. At 1M the two pictures are
-   hard to tell apart by eye.
+   actual primes; what matters is their density and the cutoff at N. Over ten draws the real scores
+   are what fake primes of the same number would give. At 1M the two pictures are hard to tell
+   apart by eye.
 
 ## Setup
 
@@ -130,10 +131,39 @@ Top: coloured by row order. Bottom: the ten largest cofactor groups of each matr
   evidence of anything about primes. The scores are lower than for the real data, but much of that
   gap is in the input: these matrices have fewer large cofactor groups (see max).
 - **C9** draws each m as "prime" with probability 1/ln m and takes the first N products. It shows
-  every feature of the real picture, threads included. The real scores lie between its two draws.
+  every feature of the real picture, threads included. Ten draws are compared below.
 - Zero rows: C1 has 6,954 and C2 has 5,000. Leaving them out changes no score by more than 0.01.
 - Spectral initialisation failed and fell back to random for C2, C3, `n_neighbors=3` and `5`. For
   the real data, random initialisation changes the scores by at most 0.03.
+
+### Ten draws of fake primes
+
+The draws differ in their small primes, and this changes how many primes fit below N. Nine of the
+ten have fewer than the real 9,592, so their cofactor groups are smaller and the scores lower. A
+plain average would make the real primes look special. The comparison is therefore score against
+number of primes; this was decided before the scores of draws 2-9 were known.
+
+| Draw | Primes | Kept | Same cofactor |
+|---|---|---|---|
+| 0 | 11,400 | 0.782 | 0.774 |
+| **Real, 10 seeds** | **9,592** | **0.726 (0.720-0.735)** | **0.712 (0.702-0.721)** |
+| 2 | 8,740 | 0.709 | 0.692 |
+| 3 | 7,683 | 0.713 | 0.691 |
+| 9 | 7,361 | 0.689 | 0.668 |
+| 8 | 6,826 | 0.627 | 0.595 |
+| 1 | 6,363 | 0.696 | 0.666 |
+| 7 | 5,947 | 0.684 | 0.650 |
+| 4 | 5,795 | 0.653 | 0.623 |
+| 5 | 5,420 | 0.660 | 0.623 |
+| 6 | 5,313 | 0.678 | 0.641 |
+
+A straight line through the ten draws (correlation 0.82 and 0.87) predicts 0.736 and 0.721 for
+9,592 primes. The real primes are 0.009 below both. The 95 % range for a single draw is about
++-0.07, so a smaller difference than that would not be seen. Only draw 0 has more primes than the
+real matrix; without it the prediction is 0.717 and 0.706, and the conclusion is the same.
+
+All ten draws also order numbers that their matrix cannot order: 0.02-0.08 for 2p with
+N/3 < p < N/2 (0 = ordered, 1 = random).
 
 ## Duplicates (C8), linear baseline (C7), initialisation (C6)
 
@@ -215,13 +245,14 @@ search does not find the pair, so both are placed by arbitrary ties.
 
 Seeded 100,000 runs shared the machine with up to six others, the 1M runs with at most one.
 Memory at 1M peaks after about ten minutes and then falls below 3 GB. Spectral initialisation
-worked at 1M without warnings. An unseeded parallel run mostly loses the thread order (0.90 at 100,000), so it
-will not look like the original.
+worked at 1M without warnings. An unseeded parallel run mostly loses the thread order (0.90 at
+100,000), so it will not look like the original.
 
 ## Open
 
 - What the stripes in the exact-neighbour layout are, and why that layout scores lower.
 - Whether the order in the published layout comes from the update order, as in our runs, and why its
   2p and 3p are patches and not loops (both need a 2018 version of umap).
-- C9 rests on two draws, and all null models on one embedding seed each.
+- All null models rest on one embedding seed each, and C1, C2 and C3 on one draw each.
+- Whether real and fake primes differ by less than about 0.07 in these scores.
 - 1M rests on one seed and one C9 draw. C1, C2 and C3 have not been run at that size.
